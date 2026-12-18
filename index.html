@@ -268,6 +268,22 @@
   .avis-card h2{ font-size: 24px; margin: 4px 0; }
   .avis-card p{ font-size: 14px; line-height: 1.7; color: var(--ink-body); margin: 0; max-width: 52ch; }
 
+  .gavis{ margin-bottom: 36px; }
+  .gavis-head{ display: flex; align-items: center; justify-content: center; gap: 6px 20px; flex-wrap: wrap; text-align: center; }
+  .gavis-score{ display: flex; align-items: center; gap: 10px; font-family: 'Lora', serif; color: var(--ink-heading); }
+  .gavis-score b{ font-size: 28px; line-height: 1; font-weight: 600; }
+  .gavis-stars{ color: #E8A317; letter-spacing: 2px; font-size: 20px; white-space: nowrap; }
+  .gavis-meta{ font-size: 14px; color: var(--ink-soft); }
+  .gavis-meta a{ color: var(--ink); font-weight: 600; border-bottom: 1px solid var(--accent); }
+  .gavis-meta a:hover{ color: var(--accent-hover); }
+  .gavis-track{ display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 4px 12px; margin: 20px -4px 0; scrollbar-width: thin; }
+  .gavis-card{ flex: 0 0 min(320px, 82vw); scroll-snap-align: start; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 10px; }
+  .gavis-card-top{ display: flex; align-items: center; gap: 12px; }
+  .gavis-avatar{ width: 38px; height: 38px; border-radius: 50%; background: var(--paper-deep); color: var(--accent-hover); display: flex; align-items: center; justify-content: center; font-weight: 600; flex: none; }
+  .gavis-author{ font-weight: 600; font-size: 14px; line-height: 1.3; color: var(--ink-heading); }
+  .gavis-date{ font-size: 12px; color: var(--ink-soft); }
+  .gavis-card .gavis-stars{ font-size: 15px; }
+  .gavis-text{ margin: 0; font-size: 14px; line-height: 1.6; color: var(--ink-body); display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
   .back-to-top{
     position: fixed; right: 24px; bottom: 24px; z-index: 30;
     width: 46px; height: 46px; border-radius: 50%;
@@ -617,6 +633,13 @@
 
 <section id="avis" class="section-anchor">
   <div class="wrap">
+    <div class="gavis" id="gavis" hidden aria-label="Avis Google">
+      <div class="gavis-head">
+        <div class="gavis-score"><b id="gavisNote"></b><span class="gavis-stars" id="gavisStars" aria-hidden="true"></span></div>
+        <div class="gavis-meta"><span id="gavisCount"></span> · <a id="gavisLink" href="#" target="_blank" rel="noopener">Voir tous les avis Google</a> · <a id="gavisWrite" href="#" target="_blank" rel="noopener">Laisser un avis</a></div>
+      </div>
+      <div class="gavis-track" id="gavisTrack"></div>
+    </div>
     <div class="card avis-card reveal">
       <div>
         <span class="eyebrow">Avis</span>
@@ -700,6 +723,53 @@
     sections.forEach(function(sec){ spyObserver.observe(sec); });
   } else {
     document.querySelectorAll('.reveal').forEach(function(el){ el.classList.add('is-visible'); });
+  }
+
+  var AVIS_API = '';
+  var gavis = document.getElementById('gavis');
+  function stars(n){
+    var full = Math.max(0, Math.min(5, Math.round(n)));
+    return '★★★★★'.slice(0, full) + '☆☆☆☆☆'.slice(0, 5 - full);
+  }
+  function el(tag, cls, text){
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  if (gavis && AVIS_API && window.fetch){
+    fetch(AVIS_API)
+      .then(function(res){ if (!res.ok) throw new Error('avis ' + res.status); return res.json(); })
+      .then(function(data){
+        if (data.note == null || !/blanche|sebahoun/i.test(data.nom || '')) return;
+        document.getElementById('gavisNote').textContent = data.note.toFixed(1).replace('.', ',');
+        document.getElementById('gavisStars').textContent = stars(data.note);
+        document.getElementById('gavisCount').textContent = data.nombreAvis + ' avis Google';
+        var link = document.getElementById('gavisLink');
+        if (data.lien) link.href = data.lien; else link.hidden = true;
+        var write = document.getElementById('gavisWrite');
+        if (data.lienAvis) write.href = data.lienAvis; else write.hidden = true;
+        var track = document.getElementById('gavisTrack');
+        var list = data.avis || [];
+        if (!list.length) track.remove();
+        list.forEach(function(a){
+          var card = el('article', 'gavis-card');
+          var top = el('div', 'gavis-card-top');
+          var who = el('div');
+          who.appendChild(el('div', 'gavis-author', a.auteur));
+          who.appendChild(el('div', 'gavis-date', a.date));
+          top.appendChild(el('div', 'gavis-avatar', (a.auteur || '?').charAt(0).toUpperCase()));
+          top.appendChild(who);
+          var rating = el('div', 'gavis-stars', stars(a.note));
+          rating.setAttribute('aria-label', a.note + ' sur 5');
+          card.appendChild(top);
+          card.appendChild(rating);
+          card.appendChild(el('p', 'gavis-text', a.texte));
+          track.appendChild(card);
+        });
+        gavis.hidden = false;
+      })
+      .catch(function(){});
   }
 
   function realignHash(){
